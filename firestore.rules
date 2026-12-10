@@ -1,0 +1,266 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateString(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    // --- Validation Blueprints (Anti-Update-Gap) ---
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'phone', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 20))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSchedule(data) {
+      return data.keys().hasAll(['scheduleId', 'busId', 'travelDate', 'bookedSeats', 'charterBooked', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['scheduleId', 'busId', 'travelDate', 'bookedSeats', 'charterBooked', 'updatedBy', 'updatedAt'])
+        && isValidId(data.scheduleId) && data.scheduleId.size() <= 64
+        && isValidId(data.busId) && data.busId.size() <= 40
+        && isValidDateString(data.travelDate)
+        && data.bookedSeats is list && data.bookedSeats.size() <= 56
+        && (data.bookedSeats.size() == 0 || (data.bookedSeats[0] is string && data.bookedSeats[0].size() >= 2 && data.bookedSeats[0].size() <= 12))
+        && data.charterBooked is bool
+        && isValidId(data.updatedBy)
+        && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBooking(data) {
+      return data.keys().hasAll([
+          'bookingId', 'pnr', 'bookingType', 'ownerId', 'scheduleId', 'busId', 'routeLabel',
+          'travelDate', 'boardingPoint', 'droppingPoint', 'seats',
+          'passengerName', 'passengerEmail', 'passengerPhone',
+          'baseFare', 'taxes', 'totalPaid',
+          'paymentMethod', 'paymentToken', 'gatewaySignature', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'bookingId', 'pnr', 'bookingType', 'ownerId', 'scheduleId', 'busId', 'routeLabel',
+          'travelDate', 'boardingPoint', 'droppingPoint', 'occasion', 'seats',
+          'passengerName', 'passengerEmail', 'passengerPhone',
+          'baseFare', 'taxes', 'totalPaid',
+          'paymentMethod', 'paymentToken', 'gatewaySignature', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.bookingId) && data.bookingId.size() <= 64
+        && data.pnr is string && data.pnr.size() >= 6 && data.pnr.size() <= 20 && data.pnr.matches('^[A-Z0-9\\-]+$')
+        && data.bookingType is string && data.bookingType in ['seat', 'whole_bus']
+        && isValidId(data.ownerId)
+        && (data.ownerId == request.auth.uid || isAdmin())
+        && isValidId(data.scheduleId) && data.scheduleId.size() <= 64
+        && isValidId(data.busId) && data.busId.size() <= 40
+        && data.routeLabel is string && data.routeLabel.size() >= 3 && data.routeLabel.size() <= 120
+        && isValidDateString(data.travelDate)
+        && data.boardingPoint is string && data.boardingPoint.size() >= 2 && data.boardingPoint.size() <= 100
+        && data.droppingPoint is string && data.droppingPoint.size() >= 2 && data.droppingPoint.size() <= 100
+        && (!('occasion' in data) || (data.occasion is string && data.occasion.size() <= 60))
+        && data.seats is list && data.seats.size() >= 1 && data.seats.size() <= 6
+        && data.seats[0] is string && data.seats[0].size() >= 2 && data.seats[0].size() <= 12
+        && data.passengerName is string && data.passengerName.size() >= 2 && data.passengerName.size() <= 80
+        && data.passengerEmail is string && data.passengerEmail.size() >= 3 && data.passengerEmail.size() <= 160
+        && data.passengerPhone is string && data.passengerPhone.size() >= 7 && data.passengerPhone.size() <= 20
+        && data.baseFare is number && data.baseFare >= 0 && data.baseFare <= 200000
+        && data.taxes is number && data.taxes >= 0 && data.taxes <= 50000
+        && data.totalPaid is number && data.totalPaid > 0 && data.totalPaid <= 250000
+        && data.paymentMethod is string && data.paymentMethod in ['upi', 'card', 'netbanking']
+        && data.paymentToken is string && data.paymentToken.size() >= 4 && data.paymentToken.size() <= 64
+        && data.gatewaySignature is string && data.gatewaySignature.size() >= 8 && data.gatewaySignature.size() <= 128
+        && data.status is string && data.status in ['confirmed', 'cancelled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTripPlan(data) {
+      return data.keys().hasAll([
+          'planId', 'ownerId', 'title', 'origin', 'destination',
+          'startDate', 'returnDate', 'splitMode', 'totalBudget',
+          'travelerCount', 'expenseCount', 'expenses', 'members',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'planId', 'ownerId', 'title', 'origin', 'destination',
+          'startDate', 'returnDate', 'splitMode', 'totalBudget',
+          'travelerCount', 'expenseCount', 'expenses', 'members',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.planId) && data.planId.size() <= 64
+        && isValidId(data.ownerId)
+        && (data.ownerId == request.auth.uid || isAdmin())
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 100
+        && data.origin is string && data.origin.size() >= 2 && data.origin.size() <= 60
+        && data.destination is string && data.destination.size() >= 2 && data.destination.size() <= 60
+        && isValidDateString(data.startDate)
+        && isValidDateString(data.returnDate)
+        && data.splitMode is string && data.splitMode in ['equal', 'percentage', 'exact']
+        && data.totalBudget is number && data.totalBudget >= 0 && data.totalBudget <= 1000000
+        && data.travelerCount is number && data.travelerCount >= 1 && data.travelerCount <= 12
+        && data.expenseCount is number && data.expenseCount >= 0 && data.expenseCount <= 30
+        && data.expenses is list && data.expenses.size() <= 30
+        && (data.expenses.size() == 0 || data.expenses[0] is map)
+        && data.members is list && data.members.size() >= 1 && data.members.size() <= 12
+        && data.members[0] is map
+        && data.status is string && data.status in ['planning', 'settled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    match /admins/{uid} {
+      allow get: if isVerifiedUser() && isValidId(uid) && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && (
+          isAdmin() || (
+            request.auth.uid == userId
+            && incoming().uid == existing().uid
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin();
+    }
+
+    match /schedules/{scheduleId} {
+      // Zero PII stored in schedule occupancy docs
+      allow get: if isSignedIn() && isValidId(scheduleId);
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(scheduleId)
+        && isValidSchedule(incoming())
+        && incoming().scheduleId == scheduleId
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(scheduleId)
+        && isValidSchedule(incoming())
+        && (
+          isAdmin() || (
+            // Action: Reserve seats (append-only, max +6) or lock whole-bus charter (false -> true)
+            incoming().scheduleId == existing().scheduleId
+            && incoming().busId == existing().busId
+            && incoming().travelDate == existing().travelDate
+            && existing().charterBooked == false
+            && incoming().bookedSeats.hasAll(existing().bookedSeats)
+            && incoming().bookedSeats.size() <= existing().bookedSeats.size() + 6
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['bookedSeats', 'charterBooked', 'updatedBy', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin();
+    }
+
+    match /bookings/{bookingId} {
+      allow get: if isSignedIn() && isValidId(bookingId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(bookingId)
+        && isValidBooking(incoming())
+        && incoming().bookingId == bookingId
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'confirmed'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/schedules/$(incoming().scheduleId));
+      allow update: if isVerifiedUser()
+        && isValidId(bookingId)
+        && isValidBooking(incoming())
+        && (
+          isAdmin() || (
+            // Action: Cancel booking (terminal state once cancelled)
+            existing().ownerId == request.auth.uid
+            && existing().status != 'cancelled'
+            && incoming().ownerId == existing().ownerId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && incoming().status == 'cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin();
+    }
+
+    match /tripPlans/{planId} {
+      allow get: if isSignedIn() && isValidId(planId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(planId)
+        && isValidTripPlan(incoming())
+        && incoming().planId == planId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(planId)
+        && isValidTripPlan(incoming())
+        && (
+          isAdmin() || (
+            // Action: Update active trip plan (terminal state once settled)
+            existing().ownerId == request.auth.uid
+            && existing().status != 'settled'
+            && incoming().ownerId == existing().ownerId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'origin', 'destination', 'startDate', 'returnDate',
+              'splitMode', 'totalBudget', 'travelerCount', 'expenseCount',
+              'expenses', 'members', 'status', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(planId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+  }
+}

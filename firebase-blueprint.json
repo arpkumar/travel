@@ -1,0 +1,352 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private customer profile containing PII isolated to the authenticated owner.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth user UID"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Customer display name"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Customer email address"
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 20,
+          "description": "Customer phone number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "BusScheduleState": {
+      "title": "BusScheduleState",
+      "description": "Real-time occupancy and whole-bus charter lock state for one of Thakur Travels' 3 buses on a specific date. Contains zero PII.",
+      "type": "object",
+      "properties": {
+        "scheduleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "busId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "travelDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "bookedSeats": {
+          "type": "array",
+          "description": "Bounded list of booked seat codes (max 56)"
+        },
+        "charterBooked": {
+          "type": "boolean",
+          "description": "True when the whole bus is reserved for a personal event/wedding and off the Bihiya Chaurasta - Nauranga route"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["scheduleId", "busId", "travelDate", "bookedSeats", "charterBooked", "updatedBy", "updatedAt"]
+    },
+    "BusBooking": {
+      "title": "BusBooking",
+      "description": "Confirmed seat ticket (Bihiya Chaurasta - Nauranga) or whole-bus personal charter booking (₹10,000 / ₹6,000) with verified gateway signature.",
+      "type": "object",
+      "properties": {
+        "bookingId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "pnr": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 20,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "bookingType": {
+          "type": "string",
+          "enum": ["seat", "whole_bus"]
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "scheduleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "busId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "routeLabel": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "travelDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "boardingPoint": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "droppingPoint": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "occasion": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "seats": {
+          "type": "array",
+          "description": "List of 1 to 6 seat codes or ['WHOLE_BUS']"
+        },
+        "passengerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "passengerEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "passengerPhone": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 20
+        },
+        "baseFare": {
+          "type": "number"
+        },
+        "taxes": {
+          "type": "number"
+        },
+        "totalPaid": {
+          "type": "number"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["upi", "card", "netbanking"]
+        },
+        "paymentToken": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64
+        },
+        "gatewaySignature": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128
+        },
+        "status": {
+          "type": "string",
+          "enum": ["confirmed", "cancelled"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "bookingId",
+        "pnr",
+        "bookingType",
+        "ownerId",
+        "scheduleId",
+        "busId",
+        "routeLabel",
+        "travelDate",
+        "boardingPoint",
+        "droppingPoint",
+        "seats",
+        "passengerName",
+        "passengerEmail",
+        "passengerPhone",
+        "baseFare",
+        "taxes",
+        "totalPaid",
+        "paymentMethod",
+        "paymentToken",
+        "gatewaySignature",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TripPlan": {
+      "title": "TripPlan",
+      "description": "Customer trip or wedding charter itinerary and group budget split ledger.",
+      "type": "object",
+      "properties": {
+        "planId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "origin": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "destination": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "startDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "returnDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "splitMode": {
+          "type": "string",
+          "enum": ["equal", "percentage", "exact"]
+        },
+        "totalBudget": {
+          "type": "number"
+        },
+        "travelerCount": {
+          "type": "number"
+        },
+        "expenseCount": {
+          "type": "number"
+        },
+        "expenses": {
+          "type": "array",
+          "description": "Bounded list of planned expenses (max 30)"
+        },
+        "members": {
+          "type": "array",
+          "description": "Bounded list of group members and payment statuses (1 to 12)"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["planning", "settled"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "planId",
+        "ownerId",
+        "title",
+        "origin",
+        "destination",
+        "startDate",
+        "returnDate",
+        "splitMode",
+        "totalBudget",
+        "travelerCount",
+        "expenseCount",
+        "expenses",
+        "members",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private customer profile isolated to the owner."
+    },
+    "/schedules/{scheduleId}": {
+      "schema": { "$ref": "#/entities/BusScheduleState" },
+      "description": "Real-time bus seat occupancy and whole-bus charter status per bus and date (no PII)."
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/BusBooking" },
+      "description": "Confirmed seat tickets and whole-bus charter reservations scoped to ownerId."
+    },
+    "/tripPlans/{planId}": {
+      "schema": { "$ref": "#/entities/TripPlan" },
+      "description": "Saved customer travel itineraries and in-app group budget splits scoped to ownerId."
+    }
+  }
+}
